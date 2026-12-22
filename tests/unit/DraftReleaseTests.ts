@@ -260,18 +260,19 @@ describe("syncDraftRelease", () => {
         });
 
         it.each([
-            ["lower", "v3.3.1"],
+            ["lower", "v3.3.2.9"],
             ["equal", "v3.3.3"],
             ["equal but written differently", "v3.3.3.0"],
             ["not a valid version", "v3.3.x"],
             ["all zero", "v0.0.0"]
         ])("has a hand-set tag that is %s replaced by the computed version", async (_case, tagName) => {
-            const releases = await sync(fakeGit("v3.3.2", ["feat: one"]), fakeReleases([
+            // A fix since v3.3.2 computes v3.3.3, so the "equal" rows really are equal.
+            const releases = await sync(fakeGit("v3.3.2", ["fix: one"]), fakeReleases([
                 { id: 7, tagName, name: tagName, draft: true }
             ]));
 
             expect(releases.drafts()).toEqual([expect.objectContaining({
-                id: 7, tagName: "v3.4.0", name: "v3.4.0"
+                id: 7, tagName: "v3.3.3", name: "v3.3.3"
             })]);
         });
 
