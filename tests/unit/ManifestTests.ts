@@ -1,6 +1,7 @@
 import manifest from "../../src/manifest.json";
 import lock from "../../package-lock.json";
 import pkg from "../../package.json";
+import { PLACEHOLDER_VERSION as PLACEHOLDER } from "../../scripts/webstore/version.js";
 
 /**
  * Guards the permission surface the extension ships to the Chrome Web Store.
@@ -117,8 +118,6 @@ describe("manifest permissions", () => {
  * back; to release, publish the Draft Release (see RELEASE.md).
  */
 describe("committed version placeholder", () => {
-
-    const PLACEHOLDER = "0.0.0";
 
     it("should hold the placeholder in the manifest", () => {
         expect(manifest.version).toBe(PLACEHOLDER);

@@ -2,7 +2,7 @@ import { syncDraftRelease } from "../../scripts/webstore/draft-release.js";
 
 /**
  * After every push to master the Draft Release is brought up to date: its tag is
- * the next version computed from the commits since the last v* tag, and its
+ * the next version computed from the commits since the Release Tag, and its
  * notes are GitHub's generated notes since that tag. Publishing it is what
  * releases, so these tests are about which draft ends up on the Releases page.
  */
@@ -18,7 +18,7 @@ interface FakeRelease {
     notesSince?: string | null;
 }
 
-/** A git history: the latest v* tag (or none) and the commits made since it. */
+/** A git history: the Release Tag (or none) and the commits made since it. */
 function fakeGit(latestTag: string | null, messages: string[]) {
     return {
         latestTag: async () => latestTag,
@@ -60,6 +60,7 @@ function fakeReleases(initial: Partial<FakeRelease>[] = []) {
         releases,
         drafts: () => releases.filter((release) => release.draft),
         list: async () => releases.map((release) => ({ ...release })),
+        get: async (id: number) => ({ ...find(id) }),
         generateNotes: async ({ tagName, previousTagName }: { tagName: string; previousTagName: string | null }) =>
             `notes for ${tagName} since ${previousTagName ?? "the beginning"}`,
         createDraft: async ({ tagName, name, body, target }: Pick<FakeRelease, "tagName" | "name" | "body" | "target">) => {
@@ -170,7 +171,7 @@ describe("syncDraftRelease", () => {
 
     describe("base version", () => {
 
-        it("bumps from 0.0.0 when there is no v* tag, with notes from the beginning", async () => {
+        it("bumps from 0.0.0 when there is no Release Tag, with notes from the beginning", async () => {
             const releases = await sync(fakeGit(null, ["Initial commit", "fix: something"]));
 
             expect(releases.drafts()).toEqual([expect.objectContaining({
@@ -195,12 +196,12 @@ describe("syncDraftRelease", () => {
             })]);
         });
 
-        it("creates no draft when nothing was committed since the last tag", async () => {
+        it("creates no draft when nothing was committed since the Release Tag", async () => {
             const releases = await sync(fakeGit("v3.3.2", []));
             expect(releases.releases).toEqual([]);
         });
 
-        it("leaves an existing draft alone when nothing was committed since the last tag", async () => {
+        it("leaves an existing draft alone when nothing was committed since the Release Tag", async () => {
             const existing = { id: 7, tagName: "v3.3.3", name: "v3.3.3", body: "old notes", draft: true };
             const releases = await sync(fakeGit("v3.3.2", []), fakeReleases([existing]));
 
@@ -313,6 +314,30 @@ describe("syncDraftRelease", () => {
     });
 
     describe("published releases", () => {
+
+        it("are not edited when the draft was published after it was listed", async () => {
+            const releases = fakeReleases([
+                { id: 7, tagName: "v3.3.3", name: "v3.3.3", body: "published notes", draft: true }
+            ]);
+            // The maintainer publishes the draft from the web UI while the sync runs.
+            const list = releases.list;
+            releases.list = async () => {
+                const listed = await list();
+                releases.releases[0].draft = false;
+                return listed;
+            };
+            const lines: string[] = [];
+
+            const result = await syncDraftRelease({
+                git: fakeGit("v3.3.2", ["fix: one"]), releases, log: (line: string) => { lines.push(line); }
+            });
+
+            expect(result).toEqual({ action: "skipped", tagName: "v3.3.3" });
+            expect(releases.releases).toEqual([expect.objectContaining({
+                id: 7, tagName: "v3.3.3", body: "published notes", draft: false
+            })]);
+            expect(lines.join("\n")).toMatch(/v3\.3\.3.*published/);
+        });
 
         it("are never modified, even when one carries the computed tag", async () => {
             const published = [
