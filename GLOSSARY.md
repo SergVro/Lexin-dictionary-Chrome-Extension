@@ -91,3 +91,18 @@ _Avoid_: primary language, current language
 Whether lookups are added to the history store. Off stops new entries only — what is
 already stored stays until cleared from the History page.
 _Avoid_: tracking, logging
+
+### Releasing
+
+**Release Tag**:
+A `vX.Y.Z` (or Chrome's four-part `vX.Y.Z.W`) tag on `master`. The only place the
+extension's version lives — the committed manifest and npm files hold `0.0.0`, and
+every build stamps the real version from the tag. Pushing one starts `release.yml`.
+_Avoid_: version file, release version, build number
+
+**Draft Release**:
+The one unpublished GitHub release that `draft-release.yml` keeps up to date after
+every push to `master`, tagged with the next version computed from the commits since
+the last Release Tag. Publishing it creates its Release Tag, which is how a release is
+cut — there is no other way.
+_Avoid_: release candidate, pre-release, next release

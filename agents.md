@@ -614,17 +614,22 @@ Animation utilities:
 3. **Asset Copying** (`npm run build:copy`)
    - Copies CSS, HTML, icons, and the (build-time stamped) manifest to `dist/`
 
-Releases are packaged and published to the Chrome Web Store by CI on a `vX.Y.Z`
-tag push (`scripts/webstore/package.js`); see [RELEASE.md](RELEASE.md).
+Releases are cut by the maintainer publishing the Draft Release on GitHub, which
+`draft-release.yml` keeps up to date after every push to `master`. Publishing
+creates the Release Tag, and that `vX.Y.Z` tag push makes CI package and publish
+to the Chrome Web Store (`scripts/webstore/package.js`); see
+[RELEASE.md](RELEASE.md). Agents never release: `gh release` writes, `gh api`
+calls to `/releases`, `git tag` and tag pushes are denied in
+`.claude/settings.json`.
 
-`npm run release -- <version>` cuts one end to end: it bumps the version,
-commits, tags and pushes.
-
-The version lives in `src/manifest.json`, `package.json` and
-`package-lock.json`, and that command (or `npm run release:version` for the
-files alone) is the only thing that should write it - never edit one of the
-three by hand. A unit test holds them to each other, and the release workflow
-refuses a tag that disagrees with them.
+The Release Tag is the only version
+([ADR 0008](docs/adr/0008-the-tag-is-the-only-version.md)). `src/manifest.json`,
+`package.json` and `package-lock.json` hold a fixed `0.0.0` - never put a real
+version in them; a unit test fails the pull request that does. Every build
+stamps the real version into `dist/manifest.json` (`scripts/build-version.js`),
+from the tag for a release and from `git describe` for a dev build. The version
+is chosen by conventional-commit messages (`feat:` minor, `!` or
+`BREAKING CHANGE:` major, anything else patch).
 
 ---
 
@@ -794,7 +799,6 @@ not protect.
 | `npm run store-assets` | Needs a window, and a Linux container has the wrong fonts for store screenshots |
 | `npm run test:e2e:headed`, `:debug`, `:ui` | Need a display. Use the default headless run and read the trace |
 | `npm run test:e2e:docker` | Needs a Docker daemon. The container *is* the docker environment — run `npm run test:e2e` |
-| `npm run release`, `npm run release:version` | Denied in `.claude/settings.json`. Pushing a `v*.*.*` tag publishes to the Chrome Web Store; releases are cut by hand from a host terminal |
 
 **Things that are true in here and nowhere else:**
 

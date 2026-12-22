@@ -5,8 +5,8 @@
 // before trusting it with anything.
 //
 // The whole loop runs in here except the ones that need a real window:
-// `npm run dev`, `npm run store-assets`, `npm run test:e2e:headed|debug|ui` and
-// `npm run release` stay on the host. See Readme.md for the split.
+// `npm run dev`, `npm run store-assets` and `npm run test:e2e:headed|debug|ui`
+// stay on the host. See Readme.md for the split.
 {
     "name": "Lexin extension",
 
@@ -116,6 +116,7 @@
     // Git credentials are forwarded, which is the default: Dev Containers copies the
     // host ~/.gitconfig, wires a credential helper back to the host and forwards the
     // SSH agent. So an agent in here can push. That is a deliberate choice, and
-    // .claude/settings.json is the guard that goes with it - `npm run release` pushes
-    // a v*.*.* tag, and that tag publishes to the Chrome Web Store. See RELEASE.md.
+    // .claude/settings.json is the guard that goes with it - a v*.*.* tag, pushed or
+    // made by publishing a GitHub release, publishes to the Chrome Web Store. See
+    // RELEASE.md.
 }

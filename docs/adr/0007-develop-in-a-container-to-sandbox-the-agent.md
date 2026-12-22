@@ -67,9 +67,7 @@ works, and with no fidelity to the image CI runs.
 
 The cost is a third place naming the Playwright version — `@playwright/test` in
 `package.json`, and a `FROM` line in each of the two Dockerfiles. That is deliberate,
-and it is the same shape as the extension version living in three files:
-`tests/unit/PlaywrightImagePinTests.ts` fails the pull request when they disagree, the
-way `tests/unit/VersionSyncTests.ts` does. Folding both images into one multi-stage file
+and `tests/unit/PlaywrightImagePinTests.ts` fails the pull request when they disagree. Folding both images into one multi-stage file
 was the alternative; it was rejected because the two have opposite ideas about the most
 basic question — whether the source is baked into the image — and because `test.yml` and
 `scripts/run-tests-docker.sh` both build `Dockerfile.test` with no `--target`, which
@@ -114,21 +112,23 @@ host, and forwards the SSH agent. All of that was left on. An agent in the conta
 therefore commit *and push*, which is the point — unattended work that cannot open a
 pull request is not much use.
 
-The thing that must not follow from it is a release. `scripts/webstore/release.js`
-commits, tags, and pushes **branch and tag** to `origin`; a `v*.*.*` tag makes
-`release.yml` publish to the Chrome Web Store over Workload Identity Federation. It
-prompts only when `process.stdin.isTTY`, and `--yes` skips even that. One command,
-straight to production, from a session nobody is watching.
+The thing that must not follow from it is a release. A `v*.*.*` tag on `origin` makes
+`release.yml` publish to the Chrome Web Store over Workload Identity Federation, and
+there are two ways to make one: push it with git, or publish the Draft Release, which
+creates it on GitHub. (When this ADR was written there was a third, a release script
+that committed, tagged and pushed in one command; it was removed when the tag became
+the only version — see [ADR 0008](0008-the-tag-is-the-only-version.md).)
 
 `.claude/settings.json` — the first committed Claude settings file in this repo — denies
-that path: `npm run release`, both webstore scripts, `git tag`, `--tags` and force
-pushes. Deny beats allow, so it overrides the personal allowlist in
-`settings.local.json`, which stays untracked and allow-only.
+both: `git tag`, `--tags` and force pushes, `gh release` writes and `gh api` calls to
+`/releases`, plus the store upload script. Deny beats allow, so it overrides the
+personal allowlist in `settings.local.json`, which stays untracked and allow-only.
 
 Be clear about what that is worth. It stops the accident, not a determined agent —
 nothing there prevents `git push origin HEAD:refs/tags/v3.4.0` — and only Claude Code
-reads the file, so Codex and Cursor are unaffected by it. **Releases are cut from a host
-terminal, by hand.** The deny list is a guard rail on the way there, not the fence.
+reads the file, so Codex and Cursor are unaffected by it. **Releases are cut by the
+maintainer, by hand, from the GitHub web UI.** The deny list is a guard rail on the way
+there, not the fence.
 
 ## Why the GUI workflows stayed outside
 
