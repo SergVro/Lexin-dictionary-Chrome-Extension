@@ -129,17 +129,26 @@ jobs:
 
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             # The usual path: the maintainer published the Draft Release, which
-            # made the tag that started this run. Attach the exact package that
-            # was submitted, and put the store line at the top of the notes -
-            # once. The check is on the line's fixed prefix, not its date, so a
-            # "Re-run failed jobs" on a later day does not add a second one.
-            gh release upload "${GITHUB_REF_NAME}" "${ZIP}" "${ZIP}.sha256" --clobber
-
+            # made the tag that started this run. Put the store line at the top
+            # of the notes - once. The check is on the line's fixed prefix, not
+            # its date, so a "Re-run failed jobs" on a later day does not add a
+            # second one. Notes go first: they stay editable even on an
+            # immutable release, so the store line lands either way.
             notes=$(gh release view "${GITHUB_REF_NAME}" --json body --jq .body)
             if ! grep -qF "Submitted to the Chrome Web Store on " <<<"${notes}"; then
               printf '%s\n\n%s\n' "${store_line}" "${notes}" > notes.md
               gh release edit "${GITHUB_REF_NAME}" --notes-file notes.md
             fi
+
+            # Then attach the exact package that was submitted. GitHub refuses
+            # assets on a published immutable release, and this flow can only
+            # attach after publishing, so release immutability must be off for
+            # this repo - see RELEASE.md.
+            if [ "$(gh release view "${GITHUB_REF_NAME}" --json isImmutable --jq .isImmutable)" = "true" ]; then
+              echo "::error::${GITHUB_REF_NAME} is an immutable release, so GitHub will not accept its ZIP. The store submission already succeeded; the package stays in this run's chrome-web-store-package artifact. Turn off release immutability (Settings > General > Releases) before the next release - see RELEASE.md."
+              exit 1
+            fi
+            gh release upload "${GITHUB_REF_NAME}" "${ZIP}" "${ZIP}.sha256" --clobber
           else
             # A tag pushed some other way: no release exists yet, so make one.
             # gh appends the generated notes after --notes rather than

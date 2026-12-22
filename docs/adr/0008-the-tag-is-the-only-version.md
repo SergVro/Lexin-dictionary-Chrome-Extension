@@ -70,6 +70,10 @@ releasing means publishing the Draft Release.
   tells a reader the store has it. A release that fails after publishing is recovered
   by deleting the release and its tag, fixing, and re-running the draft workflow - see
   [RELEASE.md](../../RELEASE.md).
+- **GitHub release immutability must stay off.** The package exists only after the tag,
+  so it is attached to a release that is already published, which an immutable release
+  refuses; and recovery reuses the tag name, which immutability forbids. The v3.3.3
+  release was published while it was on and has no ZIP attached as a result.
 - **The trigger moved, so the agent guard moved with it.** Publishing a release now
   creates a tag, so `.claude/settings.json` denies `gh release` writes and `gh api`
   calls to `/releases` alongside `git tag` and tag pushes. As before, this stops an
