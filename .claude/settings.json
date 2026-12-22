@@ -13,7 +13,12 @@
     "",
     "These rules stop the accident, not a determined agent - nothing here prevents",
     "`git push origin HEAD:refs/tags/v3.4.0`, and only Claude Code reads this file.",
-    "Cutting a release is a host terminal, by hand: see RELEASE.md."
+    "Cutting a release is a host terminal, by hand: see RELEASE.md.",
+    "",
+    "Publishing the Draft Release (kept up to date by draft-release.yml) creates its",
+    "v* tag on GitHub, which starts the same release workflow - so editing, creating,",
+    "deleting or uploading to GitHub releases is denied too, through gh release and",
+    "through gh api calls to /releases."
   ],
 
   "permissions": {
@@ -25,7 +30,12 @@
       "Bash(git tag:*)",
       "Bash(git push --tags:*)",
       "Bash(git push --force:*)",
-      "Bash(git push -f:*)"
+      "Bash(git push -f:*)",
+      "Bash(gh release create:*)",
+      "Bash(gh release edit:*)",
+      "Bash(gh release delete:*)",
+      "Bash(gh release upload:*)",
+      "Bash(gh api *releases*)"
     ]
   }
 }
