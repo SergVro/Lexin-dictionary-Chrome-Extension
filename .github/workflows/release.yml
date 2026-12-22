@@ -69,7 +69,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # RELEASE_TAG makes the build stamp the tag's version, with no version_name,
+      # into dist/manifest.json (see scripts/build-version.js). The packager below
+      # stamps it again, so the ZIP carries the tag version either way.
       - name: Build
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: npm run build
 
       - name: Package release
