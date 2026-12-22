@@ -3,8 +3,21 @@
 // and the components must not all be zero.
 export const CHROME_VERSION_MAX_COMPONENTS = 4;
 export const CHROME_VERSION_COMPONENT_MAX = 65535;
-// npm's package.json version is semver: exactly major.minor.patch.
-export const PACKAGE_VERSION_COMPONENTS = 3;
+
+/**
+ * The `git describe --match` glob for a Release Tag: a v followed by a digit, so a
+ * stray `vnext` or `v-old` is never taken for one. It still lets `v3.4.0-beta`
+ * through - a glob cannot say "a version" - so a match is validated after.
+ */
+export const RELEASE_TAG_MATCH = "v[0-9]*";
+
+/**
+ * The version committed in src/manifest.json, package.json and package-lock.json in
+ * place of a real one, and the version a build with no Release Tag in reach carries.
+ * Not a valid store version (Chrome's all-zero rule), which is the point: the
+ * Release Tag is the only version - see docs/adr/0008-the-tag-is-the-only-version.md.
+ */
+export const PLACEHOLDER_VERSION = "0.0.0";
 
 /**
  * Extracts the raw version string from a release tag.
@@ -72,27 +85,6 @@ export function validateChromeVersion(version) {
  */
 export function resolveReleaseVersion(tag) {
   return validateChromeVersion(parseTagVersion(tag));
-}
-
-/**
- * Converts a Chrome manifest version into the three-component form npm requires
- * in package.json.
- *
- * Chrome allows 1 to 4 components; semver allows exactly 3. Missing components
- * are padded with zeros, and a fourth - Chrome's rebuild counter, which npm has
- * no equivalent of - is dropped: "3.1" becomes "3.1.0", "3.1.0.2" becomes
- * "3.1.0". Two releases that differ only in that fourth component therefore
- * share a package.json version, which is fine - nothing here is published to
- * npm, the field exists to label build and test output.
- */
-export function toPackageVersion(version) {
-  const parts = validateChromeVersion(version).split(".");
-
-  while (parts.length < PACKAGE_VERSION_COMPONENTS) {
-    parts.push("0");
-  }
-
-  return parts.slice(0, PACKAGE_VERSION_COMPONENTS).join(".");
 }
 
 /**

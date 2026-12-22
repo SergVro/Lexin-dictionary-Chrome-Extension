@@ -23,8 +23,7 @@ const IMAGES = [
  * every build; in the dev container it cannot, because /ms-playwright is root-owned,
  * so the E2E suite fails outright on a container someone has to rebuild to fix.
  *
- * Same shape as the version guard in VersionSyncTests.ts, and for the same reason:
- * the constant is deliberately repeated across files that cannot import each other,
+ * The constant is deliberately repeated across files that cannot import each other,
  * so a test is what makes a hand-edit of one of them fail on the pull request.
  *
  * A failure here means: bump @playwright/test and both FROM lines, in one commit.

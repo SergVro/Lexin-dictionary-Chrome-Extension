@@ -89,13 +89,13 @@ are forwarded.
 | `npm run lint` | `npm run store-assets` |
 | `npm run typecheck` | `npm run test:e2e:headed` / `:debug` / `:ui` |
 | `npm test` | `npm run test:e2e:docker` |
-| `npm run test:e2e` | `npm run release` |
+| `npm run test:e2e` | |
 
-The host workflows are the ones that need a real browser window, plus the release,
-which is deliberately a deliberate act — see [RELEASE.md](RELEASE.md). They keep
-working unchanged: the container's `node_modules` is a volume of its own, so the host's
+The host workflows are the ones that need a real browser window, and they keep working
+unchanged: the container's `node_modules` is a volume of its own, so the host's
 tree is untouched. `dist/` is shared both ways, so a build made in the container is what
-`chrome://extensions` → *Load unpacked* picks up.
+`chrome://extensions` → *Load unpacked* picks up. Releasing happens in neither place:
+it is publishing the Draft Release on GitHub — see [RELEASE.md](RELEASE.md).
 
 **The one rule of the split:** if a dependency changes in the container, run `npm ci` on
 the host too. The two trees come from the same `package-lock.json` but are otherwise

@@ -2,6 +2,7 @@ import * as esbuild from 'esbuild';
 import { promises as fs, watch as watchPath } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { resolveBuildVersion, stampManifest } from './scripts/build-version.js';
 
 /**
  * The seven surfaces, named as they sit under scripts/. Each is bundled into a
@@ -157,37 +158,25 @@ async function mirrorDirectory(source, destination) {
   }
 }
 
-/** A sortable local-time stamp - `2026-08-02 13:45:10` - for version_name. */
-function buildTimestamp(date = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-    + ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-}
-
 /**
- * Writes dist/manifest.json from src, stamping the build time into version_name.
+ * Writes dist/manifest.json from src, stamped with this build's version - see
+ * scripts/build-version.js. The version committed in src/manifest.json is never
+ * read: a release build carries the Release Tag's version and no version_name; a
+ * dev build carries the nearest Release Tag's version, and a version_name naming how
+ * far past it the build is and when it was built - which is what chrome://extensions
+ * shows, so one dev build can be told from the next.
  *
- * The numeric `version` field is left untouched: Chrome caps each of its (up to
- * four) parts at 65535, too small for a timestamp, and an unpacked reload ignores
- * `version` entirely anyway. `version_name` is a free-form display string with no
- * such limit and is what chrome://extensions shows - so the build time lands right
- * where you look to tell one dev build from the next.
+ * Chrome caps each `version` part at 65535, too small for a timestamp, which is why
+ * the build time lives in the free-form version_name instead.
  *
- * The release packager (scripts/webstore/package.js) strips version_name back out
- * before zipping, so this stamp never reaches the Chrome Web Store and the release
- * ZIP stays byte-for-byte reproducible.
+ * The release packager (scripts/webstore/package.js) still stamps the tag version
+ * and strips version_name itself before zipping, so the release ZIP carries the tag
+ * version and stays byte-for-byte reproducible even if dist/ was built without
+ * RELEASE_TAG.
  */
-export async function writeManifest() {
+export async function writeManifest(buildVersion = resolveBuildVersion()) {
   const manifest = JSON.parse(await fs.readFile('src/manifest.json', 'utf8'));
-
-  // Rebuilt key-by-key so version_name sits right after version in the output.
-  const stamped = {};
-  for (const [key, value] of Object.entries(manifest)) {
-    stamped[key] = value;
-    if (key === 'version') {
-      stamped.version_name = `${value} (dev build ${buildTimestamp()})`;
-    }
-  }
+  const stamped = stampManifest(manifest, buildVersion);
 
   await fs.mkdir('dist', { recursive: true });
   await fs.writeFile('dist/manifest.json', `${JSON.stringify(stamped, null, 2)}\n`);

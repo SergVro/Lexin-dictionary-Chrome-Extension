@@ -1,84 +1,111 @@
 # Releasing to the Chrome Web Store
 
-Releases are tag-driven. Pushing a `vX.Y.Z` (or `vX.Y.Z.W`) tag runs
-[`.github/workflows/release.yml`](.github/workflows/release.yml), which reuses
-the same lint/test/build gate ([`ci.yml`](.github/workflows/ci.yml)) and Docker
-E2E suite ([`test.yml`](.github/workflows/test.yml)) as ordinary CI runs - both
-are declared with `workflow_call` so `release.yml` calls them as jobs instead
-of duplicating their steps - then packages a deterministic ZIP, authenticates
-to Google Cloud via OIDC (no stored service-account key), submits the package
-to the Chrome Web Store API v2 for automatic publication once Google's review
-succeeds, and publishes a GitHub release for the tag.
+**To release, publish the Draft Release.** Everything else is automated, and there is
+no other way: no script, no terminal, no version file to edit. The tag is the only
+version - see [ADR 0008](docs/adr/0008-the-tag-is-the-only-version.md).
+
+- [`.github/workflows/draft-release.yml`](.github/workflows/draft-release.yml) keeps a
+  single Draft Release up to date after every push to `master`.
+- Publishing it creates its `vX.Y.Z` tag, and that tag push runs
+  [`.github/workflows/release.yml`](.github/workflows/release.yml). It reuses the same
+  lint/test/build gate ([`ci.yml`](.github/workflows/ci.yml)) and Docker E2E suite
+  ([`test.yml`](.github/workflows/test.yml)) as ordinary CI - both are declared with
+  `workflow_call`, so `release.yml` calls them as jobs instead of duplicating their
+  steps - then packages a deterministic ZIP, authenticates to Google Cloud via OIDC
+  (no stored service-account key), submits the package to the Chrome Web Store API v2
+  for automatic publication once Google's review succeeds, and attaches the package
+  to the release.
 
 ## Cutting a release
 
-**From a host terminal, by hand — never from the dev container.** One command here
-pushes a tag, and that tag publishes to the store; `.claude/settings.json` denies the
-whole path to agents for that reason. See
-[ADR 0007](docs/adr/0007-develop-in-a-container-to-sandbox-the-agent.md).
+1. Open **Releases** on GitHub. The Draft Release is at the top, named after its tag
+   (say `v3.3.3`), with notes listing the pull requests merged since the last release.
+2. Look it over. Raise the version if you want to (see below), edit the notes if you
+   want to.
+3. Click **Publish release**. GitHub creates the tag on the tip of `master`, and the
+   tag push starts `release.yml`.
+4. When the run reaches the `publish` job, approve the `chrome-web-store-production`
+   deployment. Nothing reaches the store without that approval.
 
-```bash
-npm run release -- 2.0.1
-```
+There is no draft when nothing has been committed since the last tag. If you need one
+straight away - after deleting a failed release, say - run **Draft Release** by hand
+from the Actions tab.
 
-That is the whole thing. From a clean tree on the branch you are releasing,
-[`scripts/webstore/release.js`](scripts/webstore/release.js) writes the version
-into `src/manifest.json`, `package.json` and `package-lock.json`, commits it as
-`chore: release 2.0.1`, pushes the branch, tags `v2.0.1` and pushes the tag -
-which is what starts everything in `release.yml`. It prints the plan and asks
-before pushing, since the push is the point of no return.
+Agents cannot do any of this: `.claude/settings.json` denies `gh release` writes,
+`gh api` calls to `/releases`, `git tag` and tag pushes. Releasing is the maintainer's
+click. See [ADR 0007](docs/adr/0007-develop-in-a-container-to-sandbox-the-agent.md).
 
-| | |
+## The version
+
+The draft's tag is computed from the first line of every commit on `master` since the
+last `v*` tag, read as a conventional-commit header and matched case-insensitively:
+
+| Commit | Bump |
 |---|---|
-| `--dry-run` | run the checks, print the plan, change nothing |
-| `--no-push` | bump, commit and tag locally; print the pushes to run |
-| `--yes`, `-y` | skip the confirmation (required when stdin is not a terminal) |
-| `--remote=<name>` | push somewhere other than `origin` |
+| `!` before the colon (`feat!:`, `refactor(api)!:`), or a `BREAKING CHANGE:` footer anywhere in the message | major - `3.3.2` → `4.0.0` |
+| `feat:` or `feat(scope):` | minor - `3.3.2` → `3.4.0` |
+| anything else - `fix:`, `chore:`, `docs:`, Dependabot's `chore(deps):`, untyped messages | patch - `3.3.2` → `3.3.3` |
 
-Pick a version higher than both the version currently in `src/manifest.json`
-and whatever is already published to the store; the workflow's Chrome Web Store
-preflight rejects non-incrementing versions.
+The highest bump among the commits wins. Only the first line counts (plus the
+`BREAKING CHANGE:` footer), so a `feat:` listed in the body of a squashed fix PR does
+not make a minor release.
 
-Before touching anything it refuses to go on if the working tree is dirty (the
-release commit would sweep the changes in), if `HEAD` is detached, if the
-version is older than the committed one, or if the tag already exists locally
-or on the remote. The branch is pushed *before* the tag is created, so a
-rejected push - someone else got there first - leaves no tag to clean up: pull,
-and run the same command again. Re-running after a `--no-push` or a failed push
-is expected to work; it notices the version files are already right, skips the
-commit, and goes on to the tag.
+Chrome allows a fourth version component, so `vX.Y.Z.W` tags work. A bump from one
+drops the fourth component and bumps the rest: `v3.3.2.1` → `v3.3.3`.
 
-`npm run release:version -- 2.0.1`
-([`scripts/webstore/bump.js`](scripts/webstore/bump.js)) writes those three
-files and stops, for when you want to commit and tag by hand.
+`src/manifest.json`, `package.json` and `package-lock.json` hold `0.0.0` and always
+will; a unit test fails any pull request that changes that. The build stamps the real
+version into `dist/manifest.json` instead (`scripts/build-version.js`): the tag's
+version for the release build, and for a local build the last tag's version with a
+`version_name` like `3.3.2+5 abc1234 (dev build <time>)`. Packaging stamps the tag
+again and the ZIP inspection checks it, so the submitted manifest always carries the
+release's version.
 
-The bump lands before the tag either way, so the tag names a commit that
-already agrees with what is being released. The workflow's first job
-([`scripts/webstore/verify-version.js`](scripts/webstore/verify-version.js))
-compares the tag against those committed files and fails the release in seconds
-if they disagree. A unit test checks the same three files against each other on
-every pull request, so a hand-edit of one of them surfaces long before a
-release.
+## Editing the draft by hand
 
-Keeping `package.json` in step is not cosmetic: npm prints it at the head of
-every script it runs, so a stale one has every build and test log announcing a
-version the extension left behind releases ago.
+Edit it on GitHub like any release.
 
-Chrome allows a fourth version component and npm does not, so a `vX.Y.Z.W` tag
-puts `X.Y.Z.W` in the manifest and `X.Y.Z` in the npm files.
+- **The tag.** A version *higher* than the computed one is kept: later runs of the
+  draft workflow leave it alone. One that is lower, equal or not a valid version is
+  replaced by the computed one on the next run. Pick a version higher than what the
+  store has; the store preflight rejects a version that does not increment the
+  published one.
+- **The notes** are regenerated from scratch on every run, so hand edits last only
+  until the next push to `master`. Make them just before publishing.
+- **The title** is always reset to the tag.
+- The draft workflow owns the newest draft with a `v*` tag. If there are several, it
+  updates that one and leaves the rest alone; it never touches a published release.
 
-Packaging still stamps the tag's version into `dist/manifest.json` itself and
-never reads the committed one, so the ZIP matches its tag no matter what.
-`src/manifest.json` is never touched by the workflow.
+## The release page goes public first
 
-The GitHub release page appears as soon as the store accepts the submission,
-which is earlier than the extension going live - Google publishes it
-automatically hours to days later, once review passes, and the release notes
-say so. In the rare case a submission is rejected, delete that release by hand
-(`gh release delete v2.0.1`) and cut a new version.
+Publishing the draft is the first step of a release, not the last. The release page
+is public while E2E runs, while the environment awaits your approval, and while the
+store preflight checks the item - any of which can still stop the release. Once the
+submission is made, the `github-release` job attaches the ZIP and its checksum and
+puts a line at the top of the notes:
 
-Its notes are generated from the titles of the pull requests merged since the
-previous release, so PR titles are what readers of the release page see.
+> Submitted to the Chrome Web Store on DATE. Google publishes it automatically once
+> review passes - see the store listing
+
+That line is what tells a reader the store has the package. Google publishes it
+hours to days later.
+
+## When a release fails after publishing
+
+If E2E, the store preflight or the upload rejects the release - or Google rejects
+the submission in review:
+
+1. Delete the release and its tag on GitHub (the release's **Delete** button, then the
+   tag under **Tags**). A tag left behind would be the base of the next version.
+2. Fix the problem and merge the fix to `master`.
+3. The push rebuilds the draft. To get it without waiting, run **Draft Release** from
+   the Actions tab.
+4. Publish again. After a rejection in review the store has already seen that
+   version, so raise the draft's tag by hand first.
+
+If only the `github-release` job failed - a transient GitHub API error - do not delete
+anything: use **Re-run failed jobs**. The store already has the package, and that job
+is safe to repeat (see step 11 below).
 
 ## One-time setup
 
@@ -168,15 +195,13 @@ first release doubles as the test of the OIDC path.
 
 ## What the workflow does
 
-1. Checks the tag against the versions committed to the repo
-   (`scripts/webstore/verify-version.js`). It runs on its own, before
-   everything else, so a tag pushed without `npm run release:version` costs
-   seconds rather than a full E2E run.
-2. Calls `ci.yml` (lint, unit tests, build) and `test.yml` (Docker-based
+1. Calls `ci.yml` (lint, unit tests, build) and `test.yml` (Docker-based
    Playwright E2E suite) as reusable workflow jobs - the exact same gates as
    ordinary CI, defined once and shared rather than duplicated. Only once both
-   succeed does the `publish` job rebuild `dist/` (needed locally to package
-   it) and continue.
+   succeed does the `publish` job start.
+2. Waits for the maintainer's approval at the `chrome-web-store-production`
+   environment gate, then rebuilds `dist/` with the tag's version stamped in
+   (needed locally to package it).
 3. Packages `dist/` into `lexin-extension-<version>.zip` with `manifest.json`
    at the root (`scripts/webstore/package.js`), plus a `.sha256` checksum.
    Two builds from the same commit and tag produce byte-identical ZIPs.
@@ -200,18 +225,21 @@ first release doubles as the test of the OIDC path.
    "accepted and submitted for review", not "live in the store".
 10. Writes a job summary with the version, checksum, extension ID, and
     returned submission state. Credentials are never printed.
-11. In a separate `github-release` job, downloads that artifact and creates the
-    GitHub release for the tag with auto-generated notes and the ZIP and its
-    checksum attached, so the exact submitted package outlives the 90-day
-    artifact retention.
+11. In a separate `github-release` job, downloads that artifact and attaches
+    the ZIP and its checksum to the release - the one the maintainer published
+    - so the exact submitted package outlives the 90-day artifact retention.
+    It prepends the "Submitted to the Chrome Web Store" line to the notes, but
+    only if no such line is there yet, so a re-run does not add a second. If
+    the release does not exist (a tag pushed some other way), it creates one
+    with generated notes, the store line and the assets.
 
     It is a distinct job on purpose. The store submission is not repeatable -
     the preflight in step 7 blocks a second upload while the first still awaits
     review - so if release creation were a step on the publish job, a transient
     GitHub API failure would be unrecoverable: GitHub re-runs whole jobs, and
     the retry would fail at the store step before ever reaching it. Split out,
-    "Re-run failed jobs" replays only this job. It also re-uploads the assets
-    rather than failing if the release already exists.
+    "Re-run failed jobs" replays only this job, and the assets are uploaded
+    with `--clobber`.
 
 The release job runs under the `chrome-web-store-production` environment with
 a non-cancelling concurrency group, so two tag pushes can't race each other

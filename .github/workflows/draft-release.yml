@@ -1,0 +1,45 @@
+name: Draft Release
+
+# Keeps a single Draft Release up to date with what would ship: its tag is the
+# next version computed from the commits since the last v* tag, its notes are
+# GitHub's generated notes since that tag. Publishing the draft from the
+# Releases page creates the tag, and that tag push starts release.yml.
+# The logic lives in scripts/webstore/draft-release.js.
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two merges in quick succession must not race to create two drafts, and a
+# queued run must not be cancelled - the later run reads the later history.
+concurrency:
+  group: draft-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Update the Draft Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # The version is computed from every commit since the last tag.
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Update the Draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/webstore/draft-release.js
