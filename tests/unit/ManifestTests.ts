@@ -1,4 +1,6 @@
 import manifest from "../../src/manifest.json";
+import lock from "../../package-lock.json";
+import pkg from "../../package.json";
 
 /**
  * Guards the permission surface the extension ships to the Chrome Web Store.
@@ -99,5 +101,35 @@ describe("manifest permissions", () => {
         manifest.content_scripts.forEach((script) => {
             expect(script).not.toHaveProperty("css");
         });
+    });
+});
+
+/**
+ * Guards the placeholder the repo declares in place of a version.
+ *
+ * The Release Tag is the only version (docs/adr/0008-the-tag-is-the-only-version.md):
+ * every build stamps the real one into dist/manifest.json, from the tag for a
+ * release and from `git describe` for a dev build. A real version committed here
+ * would be a second copy of it, and nothing would keep the two in step - which is
+ * how package.json once sat at 1.8.0 through four releases.
+ *
+ * A failure here means a version crept back into source. Put the placeholder
+ * back; to release, publish the Draft Release (see RELEASE.md).
+ */
+describe("committed version placeholder", () => {
+
+    const PLACEHOLDER = "0.0.0";
+
+    it("should hold the placeholder in the manifest", () => {
+        expect(manifest.version).toBe(PLACEHOLDER);
+    });
+
+    it("should hold the placeholder in package.json", () => {
+        expect(pkg.version).toBe(PLACEHOLDER);
+    });
+
+    it("should hold the placeholder in both of package-lock.json's root entries", () => {
+        expect(lock.version).toBe(PLACEHOLDER);
+        expect(lock.packages[""].version).toBe(PLACEHOLDER);
     });
 });
