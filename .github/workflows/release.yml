@@ -13,34 +13,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Cheap and first: a tag whose version disagrees with the committed
-  # src/manifest.json and package.json means the release was cut without
-  # `npm run release:version`, and every log line in the jobs below would name
-  # the wrong version. Fail here, in seconds, rather than after the E2E suite.
-  preflight:
-    name: Check the tag matches the committed version
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-
-      - name: Verify version
-        run: node scripts/webstore/verify-version.js "${GITHUB_REF_NAME}"
-
+  # Publishing the Draft Release from the GitHub web UI creates its tag, and
+  # that tag push is what starts this workflow - there is deliberately no
+  # `release: published` trigger, so one publish cannot start two runs. The tag
+  # is the only version (docs/adr/0008-the-tag-is-the-only-version.md): the
+  # committed files hold 0.0.0, so there is nothing to check the tag against.
   verify:
     name: Lint, unit test, build
-    needs: preflight
     uses: ./.github/workflows/ci.yml
 
   e2e:
     name: E2E tests
-    needs: preflight
     uses: ./.github/workflows/test.yml
 
   publish:
@@ -123,7 +106,7 @@ jobs:
   # out, "Re-run failed jobs" replays only this job against the artifact that
   # `publish` already uploaded.
   github-release:
-    name: Create GitHub release
+    name: Create or update GitHub release
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -135,25 +118,38 @@ jobs:
         with:
           name: chrome-web-store-package-${{ needs.publish.outputs.version }}
 
-      - name: Create GitHub release
+      - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ZIP: ${{ needs.publish.outputs.zip }}
           EXTENSION_ID: ${{ needs.publish.outputs.extension_id }}
         run: |
+          store_line="Submitted to the Chrome Web Store on $(date -u +%Y-%m-%d). Google publishes it automatically once review passes - see the [store listing](https://chromewebstore.google.com/detail/${EXTENSION_ID})."
+
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            # The usual path: the maintainer published the Draft Release, which
+            # made the tag that started this run. Attach the exact package that
+            # was submitted, and put the store line at the top of the notes -
+            # once. The check is on the line's fixed prefix, not its date, so a
+            # "Re-run failed jobs" on a later day does not add a second one.
             gh release upload "${GITHUB_REF_NAME}" "${ZIP}" "${ZIP}.sha256" --clobber
+
+            notes=$(gh release view "${GITHUB_REF_NAME}" --json body --jq .body)
+            if ! grep -qF "Submitted to the Chrome Web Store on " <<<"${notes}"; then
+              printf '%s\n\n%s\n' "${store_line}" "${notes}" > notes.md
+              gh release edit "${GITHUB_REF_NAME}" --notes-file notes.md
+            fi
           else
+            # A tag pushed some other way: no release exists yet, so make one.
             # gh appends the generated notes after --notes rather than
             # replacing them, so the trailing newline keeps a blank line
             # between this line and the "What's Changed" heading.
             newline=$'\n'
-            notes="Submitted to the Chrome Web Store on $(date -u +%Y-%m-%d). Google publishes it automatically once review passes - see the [store listing](https://chromewebstore.google.com/detail/${EXTENSION_ID}).${newline}"
             gh release create "${GITHUB_REF_NAME}" \
               --title "${GITHUB_REF_NAME}" \
               --latest \
               --generate-notes \
-              --notes "${notes}" \
+              --notes "${store_line}${newline}" \
               "${ZIP}" "${ZIP}.sha256"
           fi
