@@ -12,13 +12,18 @@
     "draft-release.yml keeps up to date, from the GitHub web UI - publishing creates",
     "its tag on GitHub, and that tag push starts the release workflow.",
     "",
-    "So both ways of making that tag are denied: pushing one with git, and touching",
-    "a GitHub release - editing, creating, deleting or uploading to one, through",
-    "gh release and through gh api calls to /releases. publish.js, which uploads to",
-    "the store directly, is denied as well.",
+    "So the accidental ways of making that tag are denied:",
+    "- git: git tag, git push --tags, and force pushes;",
+    "- gh: gh release create/edit/delete/upload, gh api calls to /releases,",
+    "  gh api calls to git/refs and gh api graphql createRef (both create a tag",
+    "  ref directly), and gh -R / gh --repo, so a global flag in front of a",
+    "  subcommand cannot slip past the gh release denies;",
+    "- scripts: draft-release.js, which edits the Draft Release, and publish.js,",
+    "  which uploads to the store directly.",
     "",
-    "These rules stop the accident, not a determined agent - nothing here prevents",
-    "`git push origin HEAD:refs/tags/v3.4.0`, and only Claude Code reads this file.",
+    "Known gaps: pushing one tag by name - `git push origin v3.4.0`, or",
+    "`git push origin HEAD:refs/tags/v3.4.0` - is not denied. These rules stop the",
+    "accident, not a determined agent, and only Claude Code reads this file.",
     "See RELEASE.md and docs/adr/0008-the-tag-is-the-only-version.md."
   ],
 
@@ -33,7 +38,12 @@
       "Bash(gh release edit:*)",
       "Bash(gh release delete:*)",
       "Bash(gh release upload:*)",
-      "Bash(gh api *releases*)"
+      "Bash(gh api *releases*)",
+      "Bash(gh api *git/refs*)",
+      "Bash(gh api graphql *createRef*)",
+      "Bash(gh -R *)",
+      "Bash(gh --repo *)",
+      "Bash(node scripts/webstore/draft-release.js:*)"
     ]
   }
 }
