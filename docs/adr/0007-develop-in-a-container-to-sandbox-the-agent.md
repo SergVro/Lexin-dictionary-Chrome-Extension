@@ -67,11 +67,12 @@ works, and with no fidelity to the image CI runs.
 
 The cost is a third place naming the Playwright version — `@playwright/test` in
 `package.json`, and a `FROM` line in each of the two Dockerfiles. That is deliberate,
-and `tests/unit/PlaywrightImagePinTests.ts` fails the pull request when they disagree. Folding both images into one multi-stage file
-was the alternative; it was rejected because the two have opposite ideas about the most
-basic question — whether the source is baked into the image — and because `test.yml` and
-`scripts/run-tests-docker.sh` both build `Dockerfile.test` with no `--target`, which
-would make stage ordering a load-bearing, invisible constraint.
+and `tests/unit/PlaywrightImagePinTests.ts` fails the pull request when they disagree.
+Folding both images into one multi-stage file was the alternative; it was rejected
+because the two have opposite ideas about the most basic question — whether the source
+is baked into the image — and because `test.yml` and `scripts/run-tests-docker.sh` both
+build `Dockerfile.test` with no `--target`, which would make stage ordering a
+load-bearing, invisible constraint.
 
 ## Why `node_modules` cannot be shared
 

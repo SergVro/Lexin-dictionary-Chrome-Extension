@@ -753,6 +753,8 @@ src/
 - `HistoryManagerTests.ts`: History management
 - `LanguageManagerTests.ts`: Language preferences
 - `TranslationManagerTests.ts`: Translation flow
+- `BuildVersionTests.ts`: The version a build stamps into `dist/manifest.json`
+- `DraftReleaseTests.ts`: Keeping the Draft Release up to date
 
 **Test Data:**
 - HTML fixtures for dictionary response parsing
