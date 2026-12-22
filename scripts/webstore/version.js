@@ -5,6 +5,21 @@ export const CHROME_VERSION_MAX_COMPONENTS = 4;
 export const CHROME_VERSION_COMPONENT_MAX = 65535;
 
 /**
+ * The `git describe --match` glob for a Release Tag: a v followed by a digit, so a
+ * stray `vnext` or `v-old` is never taken for one. It still lets `v3.4.0-beta`
+ * through - a glob cannot say "a version" - so a match is validated after.
+ */
+export const RELEASE_TAG_MATCH = "v[0-9]*";
+
+/**
+ * The version committed in src/manifest.json, package.json and package-lock.json in
+ * place of a real one, and the version a build with no Release Tag in reach carries.
+ * Not a valid store version (Chrome's all-zero rule), which is the point: the
+ * Release Tag is the only version - see docs/adr/0008-the-tag-is-the-only-version.md.
+ */
+export const PLACEHOLDER_VERSION = "0.0.0";
+
+/**
  * Extracts the raw version string from a release tag.
  * Only vX.Y.Z and vX.Y.Z.W tags are accepted, matching the shape produced by
  * `git tag vX.Y.Z` / `git tag vX.Y.Z.W`.

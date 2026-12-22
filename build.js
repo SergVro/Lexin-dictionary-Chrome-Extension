@@ -162,7 +162,7 @@ async function mirrorDirectory(source, destination) {
  * Writes dist/manifest.json from src, stamped with this build's version - see
  * scripts/build-version.js. The version committed in src/manifest.json is never
  * read: a release build carries the Release Tag's version and no version_name; a
- * dev build carries the latest `v*` tag's version, and a version_name naming how
+ * dev build carries the nearest Release Tag's version, and a version_name naming how
  * far past it the build is and when it was built - which is what chrome://extensions
  * shows, so one dev build can be told from the next.
  *

@@ -24,7 +24,7 @@ describe("stampManifest", () => {
         expect(manifest).not.toHaveProperty("version_name");
     });
 
-    it("stamps the latest tag, its distance and the short sha in a dev build after commits", () => {
+    it("stamps the nearest Release Tag, its distance and the short sha in a dev build after commits", () => {
         const manifest = stampManifest(source, { describe: "v3.3.2-8-g60e390a" }, builtAt);
 
         expect(manifest.version).toBe("3.3.2");
@@ -44,6 +44,25 @@ describe("stampManifest", () => {
 
         expect(manifest.version).toBe("0.0.0");
         expect(manifest.version_name).toBe("dev (dev build 2026-08-02 13:45:10)");
+    });
+
+    it.each([
+        ["a pre-release tag", "v3.4.0-beta"],
+        ["a pre-release tag after commits", "v3.4.0-beta-3-g60e390a"],
+        ["a tag that is not a version", "vnext"],
+        ["an all-zero tag", "v0.0.0-2-g60e390a"],
+        ["output that is not a describe at all", "fatal: something odd"]
+    ])("falls back to the no-tag stamp, with a warning, for %s", (_case, describe) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => { });
+        try {
+            const manifest = stampManifest(source, { describe }, builtAt);
+
+            expect(manifest.version).toBe("0.0.0");
+            expect(manifest.version_name).toBe("dev (dev build 2026-08-02 13:45:10)");
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(describe));
+        } finally {
+            warn.mockRestore();
+        }
     });
 
     it("keeps every other manifest key, with version_name right after version", () => {
