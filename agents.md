@@ -892,3 +892,19 @@ dist/temp/              # Intermediate tsc output — not the final product
 4. Add unit tests in `tests/unit/`; add fakes in `tests/unit/util/fakes.ts` if a new interface was introduced
 5. Run: `npm run lint && npm run test && npm run build`
 6. For UI or manifest changes also run: `npm run test:e2e`
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for SergVro/Lexin-dictionary-Chrome-Extension, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), each named after its role. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

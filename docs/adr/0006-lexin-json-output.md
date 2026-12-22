@@ -115,7 +115,7 @@ Concretely, adopting it would:
   `innerHTML` after neutralising `onclick` with a regex; the `swe_rus/bil` response
   carries 53 `onclick=` attributes, 53 `<img>` and 25 `<a href>`. Rendering from a
   parsed object would put none of it in the DOM, and would make the defensive styling
-  that CONTEXT.md describes under *Translation Markup* unnecessary.
+  that GLOSSARY.md describes under *Translation Markup* unnecessary.
 
 ## What it would not solve
 
