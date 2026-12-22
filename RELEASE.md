@@ -107,6 +107,12 @@ If only the `github-release` job failed - a transient GitHub API error - do not 
 anything: use **Re-run failed jobs**. The store already has the package, and that job
 is safe to repeat (see step 11 below).
 
+If it failed with "immutable release", release immutability was switched on (see step 7
+of the one-time setup). The store already has the package and the store line is on the
+notes, but GitHub will never accept assets on that release: turn immutability off for
+the next release, and take the package from the run's `chrome-web-store-package-X.Y.Z`
+artifact if you need it. Re-running will not help.
+
 ## One-time setup
 
 Most of this is scripted. [`scripts/webstore/setup-wif.sh`](scripts/webstore/setup-wif.sh)
@@ -123,7 +129,8 @@ CWS_PUBLISHER_ID=<publisher id> CWS_EXTENSION_ID=<extension id> \
 It needs `gcloud` and `gh` installed and authenticated as an account that can
 create Google Cloud projects and administer this repository. Names and IDs are
 overridable through the environment - see section 0 of the script. Steps 2 and
-6 below are dashboard-only and have no API; everything else the script handles.
+6 below are dashboard-only and have no API, and step 7 is a repository setting;
+everything else the script handles.
 
 1. **Google Cloud project and APIs** - scripted. Enables `iam`,
    `iamcredentials`, `sts`, `chromewebstore` and `cloudresourcemanager`.
@@ -154,6 +161,13 @@ overridable through the environment - see section 0 of the script. Steps 2 and
    Dashboard and complete its Store Listing, Privacy, and visibility settings
    once. The API's upload endpoint only updates an existing item - it cannot
    create one.
+7. **Release immutability off** - *manual*. Under Settings → General →
+   Releases, leave **Enable release immutability** unchecked (and no
+   organization policy forcing it). The package is built only after the tag
+   exists, so it can only be attached after the release is published, and
+   GitHub refuses new assets on a published immutable release. Immutability
+   would also make the recovery above impossible: a deleted immutable
+   release's tag name can never be used again.
 
 ### What the federation grants
 
